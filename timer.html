@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Weed Counter</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #111;
+      color: white;
+      margin-top: 20px;
+    }
+
+    h1 { font-size: 38px; margin-bottom: 10px; }
+    #timer { font-size: 48px; margin-bottom: 15px; }
+
+    .controls, .row { margin-bottom: 15px; }
+
+    .row {
+      display: flex;
+      justify-content: center;
+      gap: 40px;
+      flex-wrap: wrap;
+    }
+
+    .one-hand .row {
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .count { font-size: 58px; margin-bottom: 5px; }
+
+    button {
+      font-size: 22px;
+      padding: 14px;
+      margin: 6px;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      width: 180px;
+    }
+
+    .hit { background: #28a745; }
+    .huff { background: #20c997; }
+    .reset { background: #dc3545; }
+    .timer { background: #6f42c1; }
+    .add { background: #17a2b8; }
+    .toggle { background: #ffc107; color: black; }
+    .save { background: #0dcaf0; color: black; }
+    .restore { background: #adb5bd; color: black; }
+
+    .stats { font-size: 22px; opacity: 0.9; margin-top: 10px; }
+  </style>
+</head>
+<body>
+
+<h1>🌿 Weed Counter</h1>
+
+<div id="timer">00:00</div>
+
+<div class="controls">
+  <button class="timer" onclick="togglePause()">PAUSE</button>
+  <button class="add" onclick="addMinute()">+ 1 MIN</button>
+  <button class="toggle" onclick="toggleOneHand()">ONE HAND MODE</button>
+</div>
+
+<div class="controls">
+  <button class="save" onclick="endSession()">END SESSION</button>
+  <button class="restore" onclick="restoreSession()">RESTORE SESSION</button>
+</div>
+
+<div class="row">
+  <div>
+    <div class="count" id="hitCount">0</div>
+    <button class="hit" onclick="addHit()">+ HIT</button>
+  </div>
+
+  <div>
+    <div class="count" id="huffCount">0</div>
+    <button class="huff" onclick="addHuff()">+ HUFF</button>
+  </div>
+</div>
+
+<button class="reset" onclick="resetAll()">RESET ALL</button>
+
+<div class="stats" id="stats">Hits/min: 0 • Huffs/min: 0</div>
+
+<script>
+  let hits = 0, huffs = 0, seconds = 0;
+  let running = false, paused = false;
+  let interval = null;
+  let oneHand = false;
+
+  function saveAuto() {
+    localStorage.setItem("weed_auto", JSON.stringify({
+      hits, huffs, seconds, running, paused, oneHand
+    }));
+  }
+
+  function loadAuto() {
+    const data = JSON.parse(localStorage.getItem("weed_auto"));
+    if (!data) return;
+
+    ({ hits, huffs, seconds, running, paused, oneHand } = data);
+
+    hitCount.textContent = hits;
+    huffCount.textContent = huffs;
+    formatTime();
+    updateStats();
+
+    if (oneHand) document.body.classList.add("one-hand");
+    if (running && !paused) startTimer();
+  }
+
+  function formatTime() {
+    timer.textContent =
+      String(Math.floor(seconds / 60)).padStart(2,"0") + ":" +
+      String(seconds % 60).padStart(2,"0");
+  }
+
+  function updateStats() {
+    const mins = seconds / 60 || 0;
+    stats.textContent =
+      `Hits/min: ${mins ? Math.round(hits/mins) : 0} • ` +
+      `Huffs/min: ${mins ? Math.round(huffs/mins) : 0}`;
+  }
+
+  function startTimer() {
+    if (interval) return;
+    running = true;
+
+    interval = setInterval(() => {
+      if (!paused) {
+        seconds++;
+        formatTime();
+        updateStats();
+        saveAuto();
+      }
+    }, 1000);
+  }
+
+  function togglePause() {
+    if (!running) return;
+    paused = !paused;
+    document.querySelector(".timer").textContent = paused ? "RESUME" : "PAUSE";
+    saveAuto();
+  }
+
+  function addMinute() {
+    seconds += 60;
+    formatTime();
+    updateStats();
+    saveAuto();
+  }
+
+  function addHit() {
+    startTimer();
+    hits++;
+    hitCount.textContent = hits;
+    updateStats();
+    saveAuto();
+  }
+
+  function addHuff() {
+    startTimer();
+    huffs++;
+    huffCount.textContent = huffs;
+    updateStats();
+    saveAuto();
+  }
+
+  function endSession() {
+    localStorage.setItem("weed_save", JSON.stringify({
+      hits, huffs, seconds
+    }));
+    resetAll();
+    alert("Session saved.");
+  }
+
+  function restoreSession() {
+    const save = JSON.parse(localStorage.getItem("weed_save"));
+    if (!save) {
+      alert("No saved session found.");
+      return;
+    }
+
+    hits = save.hits;
+    huffs = save.huffs;
+    seconds = save.seconds;
+    paused = true;
+    running = false;
+
+    hitCount.textContent = hits;
+    huffCount.textContent = huffs;
+    formatTime();
+    updateStats();
+    saveAuto();
+  }
+
+  function resetAll() {
+    hits = huffs = seconds = 0;
+    running = paused = false;
+    clearInterval(interval);
+    interval = null;
+    hitCount.textContent = huffCount.textContent = 0;
+    timer.textContent = "00:00";
+    stats.textContent = "Hits/min: 0 • Huffs/min: 0";
+    localStorage.removeItem("weed_auto");
+  }
+
+  function toggleOneHand() {
+    oneHand = !oneHand;
+    document.body.classList.toggle("one-hand");
+    saveAuto();
+  }
+
+  loadAuto();
+</script>
+
+</body>
+</html>
